@@ -1,214 +1,313 @@
-# Fraud Detection — Random Forest, K-Means, and Sales Regression
+# Fraud Detection – Random Forest, K-Means and Sales Regression
 
-One Jupyter notebook with **three independent analytics demos**: supervised **fraud classification** (Random Forest on synthetic imbalanced data), unsupervised **customer segmentation** (K-Means), and **sales vs advertising** linear regression. All datasets are generated in-code (no CSV downloads). Educational notebook by **Mohammad Rohaan ([rohaan2802](https://github.com/rohaan2802))**; not a production fraud stack.
+**Three short sklearn demos in one repository: a Random Forest fraud classifier on synthetic imbalanced data, K-Means customer segmentation, and a linear regression of sales on advertising spend.**
 
-## Table of contents
+[![Python](https://img.shields.io/badge/Python-3.11%2B-7a1f3d?style=for-the-badge&logo=python&logoColor=white)](https://github.com/rohaan2802/Fraud_Detection)
+[![sklearn](https://img.shields.io/badge/scikit--learn-1.9.1-e8a07a?style=for-the-badge)](https://github.com/rohaan2802/Fraud_Detection)
+[![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
-- [Problem statement / academic context](#problem-statement--academic-context)
-- [Features](#features)
-- [Architecture / design](#architecture--design)
-- [Algorithms and data structures](#algorithms-and-data-structures)
-- [File-by-file reference](#file-by-file-reference)
-- [Data formats / schemas](#data-formats--schemas)
-- [Tech stack](#tech-stack)
-- [Project structure](#project-structure)
-- [Prerequisites and install](#prerequisites-and-install)
-- [How to build and run](#how-to-build-and-run)
-- [Usage walkthrough](#usage-walkthrough)
-- [Configuration / constants](#configuration--constants)
-- [Results / metrics](#results--metrics)
-- [Controls / CLI](#controls--cli)
-- [Known limitations / bugs](#known-limitations--bugs)
-- [How to extend](#how-to-extend)
-- [Author](#author)
+---
 
-## Problem statement / academic context
+## Live Links
 
-Show three sklearn workflows that often appear together in “applied ML” labs:
+| What | Link |
+|------|------|
+| Repository | [https://github.com/rohaan2802/Fraud_Detection](https://github.com/rohaan2802/Fraud_Detection) |
+| Website (GitHub Pages) | [https://rohaan2802.github.io/Fraud_Detection/](https://rohaan2802.github.io/Fraud_Detection/) |
+| Download (ZIP) | [https://github.com/rohaan2802/Fraud_Detection/archive/refs/heads/main.zip](https://github.com/rohaan2802/Fraud_Detection/archive/refs/heads/main.zip) |
 
-1. **Supervised fraud detection** — binary labels, class imbalance (~10% fraud), ensemble classifier, precision/recall on the minority class, confusion-matrix heatmap.
-2. **Unsupervised segmentation** — scale three customer attributes, fit K-Means (k=4), name the clusters in a lookup table.
-3. **Sales prediction** — simple linear model `Sales ~ Advertising_Spend` with noise, MSE and R².
+---
 
-There is no shared database and no streaming fraud engine. Feature names like `Amount` and `MerchantCode` are **cosmetic labels** on `make_classification` Gaussians, not real money or MCC codes.
+## Table of Contents
 
-## Features
+1. [Live Links](#live-links)
+2. [Overview](#overview)
+3. [What's Inside](#whats-inside)
+4. [Fraud Classification (Random Forest)](#fraud-classification-random-forest)
+5. [Customer Segmentation (K-Means)](#customer-segmentation-k-means)
+6. [Sales Regression](#sales-regression)
+7. [Folder Structure](#folder-structure)
+8. [How to Run](#how-to-run)
+9. [Screenshots](#screenshots)
+10. [License](#license)
+11. [Author](#author)
 
-- Cell 0 markdown title: “Supervised learning for fraud detection”.
-- Cell 1: `!pip install scikit-learn pandas matplotlib seaborn`, then the full fraud pipeline.
-- Cell 2–3: K-Means customer demo (`n_init=10`).
-- Cell 4–5: advertising linear regression and scatter + fitted line.
+---
 
-Executed environment (Colab stream): scikit-learn **1.6.1**, pandas **2.2.2**, matplotlib **3.10.0**, seaborn **0.13.2**, numpy **2.0.2**.
+## Overview
 
-## Architecture / design
+This repository holds three independent sklearn demos I wrote in a Jupyter notebook and later also as plain Python scripts. Each part builds its own synthetic table in code, so there is no CSV to download and the three parts do not share data or a fitted model.
 
-Three **disconnected** cells; variables are not reused across parts (`model` is RF then later a new `LinearRegression` also named `model`).
+1. **Fraud classification** — `make_classification` with about 10% of the rows labelled fraud, then a Random Forest (100 trees). The useful number is fraud recall on the test set, which is 0.61 at precision 0.90.
+2. **Customer segmentation** — 200 customers with age, annual income and spending score, scaled and clustered with K-Means (`k=4`). The printed summaries are the actual group means.
+3. **Sales regression** — a straight line fitted to simulated advertising spend and sales. The simulated noise is large, so R² on the test set is 0.40.
 
-```
-Part 1  make_classification → DataFrame → train_test_split
-        → RandomForestClassifier(100 trees) → classification_report + heatmap
+The fraud column names (`Amount`, `TimeGap`, `LocationCode`, `DeviceType`, `Frequency`, `MerchantCode`) are only labels. The values come from sklearn and are not real transactions.
 
-Part 2  randint Age/Income/Score (n=200) → StandardScaler → KMeans(k=4)
-        → scatter Annual_Income vs Spending_Score hue=Cluster
-        → hardcoded meaning table (not computed from cluster centers)
+I recorded the metrics below with Python 3.13 and the versions in `requirements.txt`. Seeds are fixed (`random_state=42`), so a fresh run should match these numbers.
 
-Part 3  advertising_spend ~ U{1000..4999}, sales = 50 + 0.8*spend + U{1000..4999}
-        → LinearRegression → intercept, coef, MSE, R² → plot
-```
+---
 
-## Algorithms and data structures
+## What's Inside
 
-### 1. Random Forest fraud classifier
+| Section | Path | What's in it |
+|---------|------|----------------|
+| Fraud classifier | [src/fraud_classifier.py](src/fraud_classifier.py) | Random Forest on 5,000 synthetic rows |
+| Customer segmentation | [src/customer_segmentation.py](src/customer_segmentation.py) | K-Means, k=4, 200 customers |
+| Sales regression | [src/sales_regression.py](src/sales_regression.py) | Linear regression, 100 rows |
+| Notebook | [notebooks/fraud_detection.ipynb](notebooks/fraud_detection.ipynb) | The same three parts, with plots |
+| Website | [index.html](index.html) | GitHub Pages site for this repo |
+| Screenshots | [screenshots/](screenshots/) | 18 pictures, all 1600×1000 |
 
-`sklearn.datasets.make_classification`:
+---
 
-- `n_samples=5000`, `n_features=6`, `n_informative=4`, `n_redundant=0`
-- `n_classes=2`, `weights=[0.9, 0.1]` → about 10% class 1
-- `random_state=42`
+## Fraud Classification (Random Forest)
 
-Columns: `Amount`, `TimeGap`, `LocationCode`, `DeviceType`, `Frequency`, `MerchantCode`, target `Fraudulent`.
+`sklearn.datasets.make_classification` is called with `n_samples=5000`, `n_features=6`, `n_informative=4`, `n_redundant=0`, `n_classes=2`, `weights=[0.9, 0.1]` and `random_state=42`. That gives 4,483 legitimate rows and 517 fraud rows (10.3%). The data is split 80/20 (`test_size=0.2`, `random_state=42`): 4,000 train rows and 1,000 test rows, of which 116 are fraud.
 
-`RandomForestClassifier(n_estimators=100, random_state=42)` — default `max_depth=None`, Gini splits, bootstrap. Test size 0.2 → **1000** test rows.
-
-### 2. K-Means
-
-Features standardized (mean 0, var 1). `KMeans(n_clusters=4, random_state=42, n_init=10)`. Cluster **labels 0–3** are arbitrary; the notebook’s English names (Budget / Premium / Careful / Young) are a **fixed dictionary**, not `groupby.mean()` of income/spend. They may not match the actual centers on this seed.
-
-### 3. OLS sales
-
-True simulation: \( \mathrm{Sales} = 50 + 0.8 \times \mathrm{AdSpend} + \varepsilon \), \(\varepsilon\) uniform integer 1000–4999 (very large noise vs the 0.8 slope). Fitted slope on the 80/20 split is **0.954**, intercept **2592.3** (the intercept absorbs the mean of the huge noise). R² **0.40** on test — ad spend explains some but not most variance.
-
-## File-by-file reference
-
-| File | Description |
-|------|-------------|
-| `Supervised_learning_for_fraud_detection.ipynb` | All three parts (6 cells). |
-
-No CSV, no saved `.pkl`.
-
-## Data formats / schemas
-
-**Fraud (synthetic) example head from the notebook:**
-
-| Amount | TimeGap | LocationCode | DeviceType | Frequency | MerchantCode | Fraudulent |
-|--------|---------|--------------|------------|-----------|--------------|------------|
-| 0.461 | 0.851 | −1.876 | −1.597 | −0.677 | −0.067 | 0 |
-
-Values are **z-like continuous** features from `make_classification`, not currency.
-
-**Customers:** `Age` 18–64, `Annual_Income` 20000–149999, `Spending_Score` 1–99, n=200, `seed=42`. Sample row 0: Age 56, income 72733, score 93.
-
-**Sales:** 100 rows, `Advertising_Spend` int 1000–4999, `Sales` float (e.g. 4174 → 6838.2).
-
-## Tech stack
-
-- Python 3 / Jupyter (Colab magics `!pip install`)
-- pandas, numpy, matplotlib, seaborn
-- sklearn: `make_classification`, `train_test_split`, `RandomForestClassifier`, `classification_report`, `confusion_matrix`, `KMeans`, `StandardScaler`, `LinearRegression`, `mean_squared_error`, `r2_score`
-
-## Project structure
-
-```
-Fraud_Detection/
-└── Supervised_learning_for_fraud_detection.ipynb
-```
-
-## Prerequisites and install
-
-```bash
-pip install scikit-learn pandas matplotlib seaborn jupyter numpy
-```
-
-Skip the notebook’s `!pip install` on a local machine if packages already exist.
-
-## How to build and run
-
-```bash
-cd Fraud_Detection
-jupyter notebook Supervised_learning_for_fraud_detection.ipynb
-```
-
-Run cells top to bottom. Part 1’s pip cell is slow the first time in Colab; parts 2–3 re-import libraries and do not need part 1’s fitted RF.
-
-## Usage walkthrough
-
-1. **Fraud:** read `df_fraud.head()`, then the classification report and blue heatmap titled “Fraud Detection Confusion Matrix”. Focus on **class 1 recall** (fraud caught) vs precision (false alarms).
-2. **Segmentation:** inspect the four-color scatter (income vs spending). Read the printed meaning table with skepticism — verify with `customer_data.groupby('Cluster').mean()` if you need real personas.
-3. **Sales:** print intercept/coefficient/MSE/R²; blue test scatter vs red predicted line.
-
-## Configuration / constants
-
-| Item | Value |
-|------|-------|
-| Fraud n | 5000 |
-| Fraud weights | 90% / 10% |
-| RF trees | 100 |
-| Split | `test_size=0.2`, `random_state=42` |
-| K-Means k | 4, `n_init=10`, `seed=42` |
-| Customers n | 200 |
-| Sales n | 100 |
-| Sales slope (simulated) | 0.8 |
-| Sales intercept (simulated) | 50 |
-| Noise | `randint(1000, 5000)` added to sales |
-
-## Results / metrics
-
-**Fraud RF (test n=1000, 884 non-fraud / 116 fraud) — executed report:**
+The model is `RandomForestClassifier(n_estimators=100, random_state=42)`, default Gini splits. On the test set:
 
 | Class | Precision | Recall | F1 | Support |
 |-------|-----------|--------|----|---------|
 | 0 (legit) | 0.95 | 0.99 | 0.97 | 884 |
-| 1 (fraud) | **0.90** | **0.61** | **0.73** | 116 |
-| accuracy | | | **0.95** | 1000 |
-| macro avg | 0.92 | 0.80 | 0.85 | |
-| weighted avg | 0.95 | 0.95 | 0.94 | |
+| 1 (fraud) | 0.90 | 0.61 | 0.73 | 116 |
+| accuracy | | | 0.95 | 1,000 |
+| macro avg | 0.92 | 0.80 | 0.85 | 1,000 |
+| weighted avg | 0.95 | 0.95 | 0.94 | 1,000 |
 
-High overall accuracy is easy with 90% negatives; the useful number is **fraud recall 0.61** (about 39% of fraud missed) at precision 0.90.
+Confusion matrix (rows are actual, columns are predicted):
 
-**K-Means:** four clusters plotted; printed meanings:
+|  | Pred legit | Pred fraud |
+|--|------------|------------|
+| Actual legit | 876 | 8 |
+| Actual fraud | 45 | 71 |
 
-| Cluster | Stated meaning |
-|---------|----------------|
-| 0 | Budget: low income, low spending |
-| 1 | Premium: high income, high spending |
-| 2 | Careful: high income, low spending |
-| 3 | Young/active: low–medium income, high spending |
+71 of 116 fraud rows are caught; 45 are missed; 8 legitimate rows are flagged. Overall accuracy is high because most rows are legitimate. Feature importance from the fitted forest: `MerchantCode` 0.2719, `DeviceType` 0.2311, `TimeGap` 0.1995, `Frequency` 0.1574, `Amount` 0.0722, `LocationCode` 0.0679.
 
-**Sales LR (test):**
+```bash
+python src/fraud_classifier.py
+```
+
+```
+Class counts:  legit = 4483    fraud = 517    (10.3% fraud)
+
+Train rows: 4000    Test rows: 1000    Fraud in the test set: 116
+
+              precision    recall  f1-score   support
+
+           0       0.95      0.99      0.97       884
+           1       0.90      0.61      0.73       116
+
+    accuracy                           0.95      1000
+   macro avg       0.92      0.80      0.85      1000
+weighted avg       0.95      0.95      0.94      1000
+```
+
+---
+
+## Customer Segmentation (K-Means)
+
+200 rows, `random_state=42`. Age is an integer from 18 to 64, annual income from 20,000 to 149,999, spending score from 1 to 99. The three columns are passed through `StandardScaler`, then `KMeans(n_clusters=4, random_state=42, n_init=10)`.
+
+The script prints the actual group means. Cluster ids 0–3 are arbitrary labels from K-Means; they only mean something once you look at those averages.
+
+| Cluster | Count | Mean age | Mean income | Mean spending score |
+|---------|-------|----------|-------------|---------------------|
+| 0 | 46 | 29.93 | 40,391.67 | 40.48 |
+| 1 | 62 | 51.87 | 94,383.11 | 79.35 |
+| 2 | 53 | 30.70 | 121,369.11 | 44.81 |
+| 3 | 39 | 53.69 | 78,402.64 | 22.77 |
+
+- Cluster 0 — younger (age 30), lowest income (~40k), moderate spend (40)
+- Cluster 1 — older (age 52), mid-high income (~94k), highest spend (79)
+- Cluster 2 — younger (age 31), highest income (~121k), moderate spend (45)
+- Cluster 3 — older (age 54), mid income (~78k), lowest spend (23)
+
+```bash
+python src/customer_segmentation.py
+```
+
+---
+
+## Sales Regression
+
+100 rows. Advertising spend is a random integer between 1,000 and 4,999. Sales are generated as:
+
+```text
+Sales = 50 + 0.8 × Advertising_Spend + Uniform(1000, 4999)
+```
+
+An 80/20 split (80 train, 20 test), then `LinearRegression`. On the test set:
 
 | Quantity | Value |
 |----------|--------|
-| Intercept | **2592.3477069110827** |
-| Coefficient (slope) | **[0.95394906]** |
-| MSE | **1476032.885910144** |
-| R² | **0.40472594830793285** |
+| Intercept | 2592.3477 |
+| Slope | 0.95394906 |
+| Mean squared error | 1,476,032.8859 |
+| RMSE | 1,214.9209 |
+| R² | 0.40472595 |
 
-MSE is huge because Sales is thousands; R² ≈ 0.40 matches the large additive noise.
+The fitted intercept sits far above the simulated 50 because the noise has a mean of about 3,000, and that offset is absorbed into the intercept. R² of 0.40 matches that noise: spend explains some of the variance, not most of it. MSE is large because sales themselves are in the thousands.
 
-## Controls / CLI
+```bash
+python src/sales_regression.py
+```
 
-None. Heatmap `cmap="Blues"`, `annot=True`, `fmt="d"`. K-Means palette `Set2`, point size 80.
+```
+Intercept:           2592.3477
+Coefficient (slope): 0.95394906
+Mean squared error:  1476032.8859
+RMSE:                1214.9209
+R-squared:           0.40472595
+```
 
-## Known limitations / bugs
+---
 
-- **Synthetic fraud features are not transactional.** You cannot interpret “Amount” as dollars.
-- **No class_weight='balanced'** or undersampling; RF still gets recall 0.61 on the minority class.
-- **Cluster labels vs story table** are not derived from centers — possible mismatch.
-- **Sales intercept 2592 vs simulated 50** because noise mean is ~3000; the model is not recovering the data-generating intercept.
-- Cell 1 `!pip` is Colab-specific; local Jupyter may treat it as a shell magic.
-- Confusion matrix axes are unlabeled 0/1 (no “Fraud/Legit” tick labels).
-- Filename says “Supervised” but two of three parts are unsupervised / regression.
-- Not suitable for real AML/fraud deployment (no concept drift, no explainability beyond RF, no cost-sensitive threshold).
+## Folder Structure
 
-## How to extend
+```text
+Fraud_Detection/
+├── src/
+│   ├── fraud_classifier.py
+│   ├── customer_segmentation.py
+│   └── sales_regression.py
+├── notebooks/
+│   └── fraud_detection.ipynb
+├── screenshots/
+├── assets/
+│   ├── css/style.css
+│   ├── js/main.js
+│   ├── favicon.svg
+│   └── og-image.png
+├── index.html
+├── requirements.txt
+├── LICENSE
+├── README.md
+├── .gitignore
+├── .gitattributes
+└── .nojekyll
+```
 
-- Replace `make_classification` with a public set (e.g. credit-card fraud) and report PR-AUC.
-- `class_weight='balanced'` or SMOTE; threshold tuning on predicted probabilities.
-- Choose k with inertia / silhouette; label clusters from sorted `cluster_centers_`.
-- Multivariate sales (TV, radio, web) and residual plots.
-- `joblib.dump` the RF if you need a demo API.
+---
+
+## How to Run
+
+Python 3.11 or newer. I used Python 3.13.
+
+```bash
+git clone https://github.com/rohaan2802/Fraud_Detection.git
+cd Fraud_Detection
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Then either run a script:
+
+```bash
+python src/fraud_classifier.py
+python src/customer_segmentation.py
+python src/sales_regression.py
+```
+
+or open the notebook (Jupyter is not in `requirements.txt` because the scripts do not need it):
+
+```bash
+pip install jupyter
+jupyter notebook notebooks/fraud_detection.ipynb
+```
+
+There is nothing extra to download. A plot window opens at the end of each script; close it to return to the terminal. On a machine without a display, the numbers still print and matplotlib may warn that it cannot show the figure.
+
+---
+
+## Screenshots
+
+### 1. Repository Folder Structure
+
+![Repository folder structure](screenshots/01-repository-structure.png)
+
+### 2. Synthetic Fraud Data
+
+![Synthetic fraud data](screenshots/02-fraud-sample-data.png)
+
+### 3. Classification Report
+
+![Classification report](screenshots/03-fraud-classification-report.png)
+
+### 4. Confusion Matrix
+
+![Confusion matrix](screenshots/04-fraud-confusion-matrix.png)
+
+### 5. Feature Importance
+
+![Feature importance](screenshots/05-fraud-feature-importance.png)
+
+### 6. Sample Customer Data
+
+![Sample customer data](screenshots/06-customer-sample-data.png)
+
+### 7. K-Means Clusters
+
+![K-Means clusters](screenshots/07-customer-clusters-plot.png)
+
+### 8. Cluster Means
+
+![Cluster means](screenshots/08-customer-cluster-means.png)
+
+### 9. Sample Sales Data
+
+![Sample sales data](screenshots/09-sales-sample-data.png)
+
+### 10. Regression Metrics
+
+![Regression metrics](screenshots/10-sales-metrics.png)
+
+### 11. Fitted Regression Line
+
+![Fitted regression line](screenshots/11-sales-regression-plot.png)
+
+### 12. Notebook Overview
+
+![Notebook overview](screenshots/12-notebook-overview.png)
+
+### 13. Website Home (Dark Theme)
+
+![Website home, dark theme](screenshots/13-website-hero-dark.png)
+
+### 14. Website Home (Light Theme)
+
+![Website home, light theme](screenshots/14-website-hero-light.png)
+
+### 15. Live Links on the Website
+
+![Live Links on the website](screenshots/15-website-live-links.png)
+
+### 16. Website on a Phone
+
+![Website on a phone](screenshots/16-website-mobile.png)
+
+### 17. Screenshots Gallery
+
+![Screenshots gallery](screenshots/17-website-gallery.png)
+
+### 18. How to Run
+
+![How to run](screenshots/18-website-how-to-run.png)
+
+---
+
+## License
+
+This project is under the [MIT License](LICENSE).
+
+---
 
 ## Author
 
-**Mohammad Rohaan** · [rohaan2802](https://github.com/rohaan2802)
+**Mohammad Rohaan**
+BS Computer Science – FAST-NUCES
+Roll no. 22I-2327
+
+- GitHub: [@rohaan2802](https://github.com/rohaan2802)
+- Email: [m.rohaanarshad@gmail.com](mailto:m.rohaanarshad@gmail.com)
